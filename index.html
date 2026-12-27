@@ -451,6 +451,7 @@ $('delBtn').addEventListener('click', function(){
 /* ================= backup ================= */
 $('exportBtn').addEventListener('click', function(){
   var json = JSON.stringify({ app:'letras', version:1, songs: state.songs }, null, 2);
+  if(window.LetrasAndroid){ window.LetrasAndroid.salvarBackup(json); return; } // app Android
   var file;
   try{ file = new File([json], 'repertorio.json', {type:'application/json'}); }catch(e){}
   if(file && navigator.canShare && navigator.canShare({files:[file]})){
@@ -660,6 +661,11 @@ function wakeLabel(){
   else { el.textContent = 'sem bloqueio de tela neste aparelho'; el.className = ''; }
 }
 function requestWake(){
+  if(window.LetrasAndroid){ // app Android: a tela fica ligada pelo proprio app
+    window.LetrasAndroid.telaLigada(true);
+    wake = { release: function(){ window.LetrasAndroid.telaLigada(false); } };
+    wakeLabel(); return;
+  }
   if(!('wakeLock' in navigator)){ wakeLabel(); return; }
   navigator.wakeLock.request('screen').then(function(l){
     wake = l;
@@ -673,6 +679,18 @@ function releaseWake(){
 document.addEventListener('visibilitychange', function(){
   if(document.visibilityState === 'visible' && current === 'play') requestWake();
 });
+
+/* ================= botão voltar do Android ================= */
+window.letrasVoltar = function(){
+  if(current === 'play'){ closePlayer(); return true; }
+  if(current === 'edit'){
+    var s = editing >= 0 ? state.songs[editing] : {title:'',artist:'',lyrics:''};
+    var mudou = $('fTitle').value !== s.title || $('fArtist').value !== (s.artist || '') || $('fLyrics').value !== s.lyrics;
+    if(!mudou || confirm('Sair sem salvar as mudanças?')) show('list');
+    return true;
+  }
+  return false;
+};
 
 /* ================= início ================= */
 setPlaying(false);

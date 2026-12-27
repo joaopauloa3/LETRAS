@@ -1,9 +1,12 @@
-// Guarda o app no aparelho para abrir sem internet.
-var CACHE = 'letras-v2';
+// Guarda o app no aparelho. Abre SEMPRE pela copia guardada; a internet so serve para atualizar.
+// Servidor fora do ar, dominio vencido, erro 403/500 ou sem sinal: o app continua abrindo igual.
+var CACHE = 'letras-v3';
 var FILES = ['./', 'index.html', 'manifest.webmanifest', 'icon-192.png', 'icon-512.png', 'apple-touch-icon.png'];
 
 self.addEventListener('install', function(e){
-  e.waitUntil(caches.open(CACHE).then(function(c){ return c.addAll(FILES); }).then(function(){ return self.skipWaiting(); }));
+  e.waitUntil(caches.open(CACHE).then(function(c){
+    return c.addAll(FILES.map(function(f){ return new Request(f, {cache:'reload'}); }));
+  }).then(function(){ return self.skipWaiting(); }));
 });
 
 self.addEventListener('activate', function(e){
@@ -14,17 +17,30 @@ self.addEventListener('activate', function(e){
   );
 });
 
-// Rede primeiro (pega atualizações); sem internet, usa o que está guardado
+// So grava resposta boa do proprio site. Pagina de erro nunca substitui a copia guardada.
+function atualiza(url){
+  return fetch(url, {cache:'no-cache'}).then(function(res){
+    if(!res.ok || res.redirected || res.type !== 'basic') return;
+    return caches.open(CACHE).then(function(c){ return c.put(url, res); });
+  }).catch(function(){});
+}
+
 self.addEventListener('fetch', function(e){
   if(e.request.method !== 'GET') return;
-  if(/\.apk$/.test(new URL(e.request.url).pathname)) return; // o APK nao entra no cache
-  e.respondWith(
-    fetch(e.request).then(function(res){
-      var copy = res.clone();
-      caches.open(CACHE).then(function(c){ c.put(e.request, copy); });
-      return res;
-    }).catch(function(){
-      return caches.match(e.request, { ignoreSearch: true }).then(function(r){ return r || caches.match('index.html'); });
-    })
-  );
+  var url = new URL(e.request.url);
+  if(url.origin !== location.origin || /\.apk$/.test(url.pathname)) return;
+  url.search = ''; url.hash = '';
+  var pagina = e.request.mode === 'navigate';
+  e.respondWith(caches.open(CACHE).then(function(c){
+    return c.match(url.href).then(function(guardado){
+      if(guardado){ e.waitUntil(atualiza(url.href)); return guardado; }
+      return fetch(e.request).then(function(res){
+        if(res.ok || !pagina) return res;
+        return c.match('index.html').then(function(r){ return r || res; });
+      }, function(err){
+        if(!pagina) throw err;
+        return c.match('index.html').then(function(r){ if(r) return r; throw err; });
+      });
+    });
+  }));
 });
