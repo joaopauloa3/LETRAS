@@ -1,0 +1,51 @@
+plugins {
+    id 'com.android.application'
+}
+
+// Chave de assinatura: fica FORA do git. Perder a chave impede atualizar o app já instalado.
+def keystoreProps = new Properties()
+rootProject.file('keystore.properties').withInputStream { keystoreProps.load(it) }
+
+android {
+    namespace 'br.com.l1nea.letras'
+    compileSdk 34
+
+    defaultConfig {
+        applicationId 'br.com.l1nea.letras'
+        minSdk 23
+        targetSdk 34
+        versionCode 1
+        versionName '1.0.0'
+    }
+
+    signingConfigs {
+        release {
+            storeFile rootProject.file(keystoreProps['storeFile'])
+            storePassword keystoreProps['storePassword']
+            keyAlias keystoreProps['keyAlias']
+            keyPassword keystoreProps['keyPassword']
+        }
+    }
+
+    buildTypes {
+        release {
+            minifyEnabled false
+            signingConfig signingConfigs.release
+        }
+    }
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+
+    lint {
+        abortOnError false
+        checkReleaseBuilds false
+    }
+}
+
+dependencies {
+    // Trusted Web Activity: abre o site em tela cheia pelo Chrome.
+    implementation 'com.google.androidbrowserhelper:androidbrowserhelper:2.5.0'
+}

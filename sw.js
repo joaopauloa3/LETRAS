@@ -17,6 +17,7 @@ self.addEventListener('activate', function(e){
 // Rede primeiro (pega atualizações); sem internet, usa o que está guardado
 self.addEventListener('fetch', function(e){
   if(e.request.method !== 'GET') return;
+  if(/\.apk$/.test(new URL(e.request.url).pathname)) return; // o APK nao entra no cache
   e.respondWith(
     fetch(e.request).then(function(res){
       var copy = res.clone();
